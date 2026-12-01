@@ -222,7 +222,7 @@ class IslandoraBreadcrumbBuilder implements BreadcrumbBuilderInterface {
         if (intval($pe)) {
           // If it's node id.
           $loaded = $this->getTranslatedNode($this->nodeStorage->load($pe));
-          if (!is_null($loaded) && $this->nodeHasReferenceFields($loaded)) {
+          if (!is_null($loaded) && $this->nodeHasReferenceFields($loaded) && $this->isViewable($loaded, $breadcrumb)) {
             $node = $loaded;
             $nid = $pe;
             // If islandora object.
@@ -281,12 +281,15 @@ class IslandoraBreadcrumbBuilder implements BreadcrumbBuilderInterface {
     $breadcrumb->addCacheableDependency($node);
 
     // Get entities from referenced fields.
-    $referenced_entities = $this->getReferencedEntities($node);
+    // Leave out the entities the current user may not view.
+    $referenced_entities = array_filter($this->getReferencedEntities($node),
+      fn($entity) => $this->isViewable($entity, $breadcrumb));
 
     // Check referenced fields for members.
     foreach ($referenced_entities as $referenced_entity) {
       $node = $this->extractNode($referenced_entity);
-      $refs = $this->getReferencedEntities($node);
+      $refs = array_filter($this->getReferencedEntities($node),
+        fn($entity) => $this->isViewable($entity, $breadcrumb));
       if (count($refs) > 0) {
         $breadcrumb->addLink(Link::createFromRoute($this->t('...'), '<none>'));
         break;
@@ -335,6 +338,23 @@ class IslandoraBreadcrumbBuilder implements BreadcrumbBuilderInterface {
       }
     }
     return $referenced_entities;
+  }
+
+  /**
+   * Checks that the current user may view an entity.
+   *
+   * @param \Drupal\Core\Entity\EntityInterface $entity
+   *   The entity.
+   * @param \Drupal\islandora_breadcrumbs\IslandoraBreadcrumb $breadcrumb
+   *   The breadcrumb, which gets the cacheability of the access result.
+   *
+   * @return bool
+   *   TRUE if the entity may be named in the breadcrumb.
+   */
+  protected function isViewable(EntityInterface $entity, IslandoraBreadcrumb $breadcrumb) {
+    $access = $entity->access('view', NULL, TRUE);
+    $breadcrumb->addCacheableDependency($access);
+    return $access->isAllowed();
   }
 
   /**
