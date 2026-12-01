@@ -6,6 +6,7 @@ use Drupal\views\Views;
 use Drupal\Core\Config\ConfigFactoryInterface;
 use Drupal\Core\Entity\EntityTypeManagerInterface;
 use Drupal\Core\Entity\EntityInterface;
+use Drupal\Core\Field\EntityReferenceFieldItemListInterface;
 use Drupal\Core\Breadcrumb\BreadcrumbBuilderInterface;
 use Drupal\Core\Link;
 use Drupal\Core\Routing\RouteMatchInterface;
@@ -327,7 +328,7 @@ class IslandoraBreadcrumbBuilder implements BreadcrumbBuilderInterface {
     foreach ($this->config->get('referenceFields') as $reference_field) {
       if ($node->hasField($reference_field) &&
         !$node->get($reference_field)->isEmpty() &&
-        $node->get($reference_field)->entity instanceof EntityInterface) {
+        $node->get($reference_field) instanceof EntityReferenceFieldItemListInterface) {
         $entities = $node->get($reference_field)->referencedEntities();
         $referenced_entities = array_merge($referenced_entities, $entities);
       }
