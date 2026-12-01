@@ -221,8 +221,9 @@ class IslandoraBreadcrumbBuilder implements BreadcrumbBuilderInterface {
 
         if (intval($pe)) {
           // If it's node id.
-          $node = $this->getTranslatedNode($this->nodeStorage->load($pe));
-          if (!is_null($node) && $this->nodeHasReferenceFields($node)) {
+          $loaded = $this->getTranslatedNode($this->nodeStorage->load($pe));
+          if (!is_null($loaded) && $this->nodeHasReferenceFields($loaded)) {
+            $node = $loaded;
             $nid = $pe;
             // If islandora object.
             $title = $node->getTitle();
