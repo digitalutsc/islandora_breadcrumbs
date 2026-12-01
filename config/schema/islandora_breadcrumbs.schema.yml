@@ -10,3 +10,6 @@ islandora_breadcrumbs.breadcrumbs:
       sequence:
         type: string
         label: 'Reference Field'
+    dependencies:
+      type: config_dependencies
+      label: 'Dependencies'
