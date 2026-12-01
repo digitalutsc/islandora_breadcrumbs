@@ -357,7 +357,9 @@ class IslandoraBreadcrumbBuilder implements BreadcrumbBuilderInterface {
    *   Link representing node.
    */
   protected function getViewLink(Node $node) {
-    if ($this->termStorage->load($node->get('field_model')->target_id)->get('name')->value === "Paged Content") {
+    $model_id = $node->hasField('field_model') ? $node->get('field_model')->target_id : NULL;
+    $model = $model_id ? $this->termStorage->load($model_id) : NULL;
+    if ($model && $model->get('name')->value === "Paged Content") {
       return Link::createFromRoute($node->getTitle(), "entity.node.canonical", ['node' => $node->id()]);
     }
     else {
