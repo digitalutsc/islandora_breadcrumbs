@@ -263,6 +263,7 @@ class IslandoraBreadcrumbBuilder implements BreadcrumbBuilderInterface {
       }
     }
     $breadcrumb->addCacheContexts(['route']);
+    $breadcrumb->addCacheableDependency($this->config);
     return $breadcrumb;
   }
 
