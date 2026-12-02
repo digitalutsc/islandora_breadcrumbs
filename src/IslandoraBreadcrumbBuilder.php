@@ -6,6 +6,7 @@ use Drupal\views\Views;
 use Drupal\Core\Config\ConfigFactoryInterface;
 use Drupal\Core\Entity\EntityTypeManagerInterface;
 use Drupal\Core\Entity\EntityInterface;
+use Drupal\Core\Field\EntityReferenceFieldItemListInterface;
 use Drupal\Core\Breadcrumb\BreadcrumbBuilderInterface;
 use Drupal\Core\Link;
 use Drupal\Core\Routing\RouteMatchInterface;
@@ -220,8 +221,9 @@ class IslandoraBreadcrumbBuilder implements BreadcrumbBuilderInterface {
 
         if (intval($pe)) {
           // If it's node id.
-          $node = $this->getTranslatedNode($this->nodeStorage->load($pe));
-          if (!is_null($node) && $this->nodeHasReferenceFields($node)) {
+          $loaded = $this->getTranslatedNode($this->nodeStorage->load($pe));
+          if (!is_null($loaded) && $this->nodeHasReferenceFields($loaded) && $this->isViewable($loaded, $breadcrumb)) {
+            $node = $loaded;
             $nid = $pe;
             // If islandora object.
             $title = $node->getTitle();
@@ -261,6 +263,7 @@ class IslandoraBreadcrumbBuilder implements BreadcrumbBuilderInterface {
       }
     }
     $breadcrumb->addCacheContexts(['route']);
+    $breadcrumb->addCacheableDependency($this->config);
     return $breadcrumb;
   }
 
@@ -279,12 +282,15 @@ class IslandoraBreadcrumbBuilder implements BreadcrumbBuilderInterface {
     $breadcrumb->addCacheableDependency($node);
 
     // Get entities from referenced fields.
-    $referenced_entities = $this->getReferencedEntities($node);
+    // Leave out the entities the current user may not view.
+    $referenced_entities = array_filter($this->getReferencedEntities($node),
+      fn($entity) => $this->isViewable($entity, $breadcrumb));
 
     // Check referenced fields for members.
     foreach ($referenced_entities as $referenced_entity) {
       $node = $this->extractNode($referenced_entity);
-      $refs = $this->getReferencedEntities($node);
+      $refs = array_filter($this->getReferencedEntities($node),
+        fn($entity) => $this->isViewable($entity, $breadcrumb));
       if (count($refs) > 0) {
         $breadcrumb->addLink(Link::createFromRoute($this->t('...'), '<none>'));
         break;
@@ -327,12 +333,29 @@ class IslandoraBreadcrumbBuilder implements BreadcrumbBuilderInterface {
     foreach ($this->config->get('referenceFields') as $reference_field) {
       if ($node->hasField($reference_field) &&
         !$node->get($reference_field)->isEmpty() &&
-        $node->get($reference_field)->entity instanceof EntityInterface) {
+        $node->get($reference_field) instanceof EntityReferenceFieldItemListInterface) {
         $entities = $node->get($reference_field)->referencedEntities();
         $referenced_entities = array_merge($referenced_entities, $entities);
       }
     }
     return $referenced_entities;
+  }
+
+  /**
+   * Checks that the current user may view an entity.
+   *
+   * @param \Drupal\Core\Entity\EntityInterface $entity
+   *   The entity.
+   * @param \Drupal\islandora_breadcrumbs\IslandoraBreadcrumb $breadcrumb
+   *   The breadcrumb, which gets the cacheability of the access result.
+   *
+   * @return bool
+   *   TRUE if the entity may be named in the breadcrumb.
+   */
+  protected function isViewable(EntityInterface $entity, IslandoraBreadcrumb $breadcrumb) {
+    $access = $entity->access('view', NULL, TRUE);
+    $breadcrumb->addCacheableDependency($access);
+    return $access->isAllowed();
   }
 
   /**
@@ -357,7 +380,9 @@ class IslandoraBreadcrumbBuilder implements BreadcrumbBuilderInterface {
    *   Link representing node.
    */
   protected function getViewLink(Node $node) {
-    if ($this->termStorage->load($node->get('field_model')->target_id)->get('name')->value === "Paged Content") {
+    $model_id = $node->hasField('field_model') ? $node->get('field_model')->target_id : NULL;
+    $model = $model_id ? $this->termStorage->load($model_id) : NULL;
+    if ($model && $model->get('name')->value === "Paged Content") {
       return Link::createFromRoute($node->getTitle(), "entity.node.canonical", ['node' => $node->id()]);
     }
     else {

@@ -1,0 +1,8 @@
+name: 'Islandora Breadcrumbs test'
+type: module
+description: 'Views used by the Islandora Breadcrumbs tests.'
+package: Testing
+core_version_requirement: ^10 || ^11
+dependencies:
+  - drupal:node
+  - drupal:views
